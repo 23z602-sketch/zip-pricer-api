@@ -1,0 +1,54 @@
+{% comment %}
+  THEME INJECTION GUIDE
+  =====================
+  
+  Find your product template. Common locations depending on your theme:
+    - sections/main-product.liquid        (Dawn, Craft, Sense)
+    - templates/product.liquid            (older themes)
+    - sections/product-template.liquid    (Debut)
+
+  Search for this block (or similar) — it's near the price display:
+
+    <div class="price__container">
+      {%- render 'price', product: product ... -%}
+    </div>
+
+  PASTE THE FOLLOWING LINE just AFTER that price block:
+
+    {%- render 'zip-pricer', product: product -%}
+
+  ─────────────────────────────────────────────────────────────────
+
+  EXAMPLE — Dawn theme (sections/main-product.liquid):
+
+  BEFORE:
+    <div class="product__info-wrapper">
+      ...
+      {%- render 'price', product: product, use_variant: true ... -%}
+      ...
+      <div class="product-form__buttons">
+        ...
+      </div>
+    </div>
+
+  AFTER:
+    <div class="product__info-wrapper">
+      ...
+      {%- render 'price', product: product, use_variant: true ... -%}
+      
+      {%- render 'zip-pricer', product: product -%}    ← ADD THIS LINE
+      
+      ...
+      <div class="product-form__buttons">
+        ...
+      </div>
+    </div>
+
+  ─────────────────────────────────────────────────────────────────
+
+  IMPORTANT: After adding the snippet, update the API_URL in
+  snippets/zip-pricer.liquid to point to your deployed backend:
+
+    API_URL: 'https://YOUR-APP.onrender.com/api/price',
+
+{% endcomment %}

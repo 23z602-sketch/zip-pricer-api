@@ -1,0 +1,234 @@
+{% comment %}
+  ZIP Code Pricer Snippet
+  File: snippets/zip-pricer.liquid
+  
+  Usage: Include this in your product template:
+    {% render 'zip-pricer', product: product %}
+  
+  Place it just after the product price block in your theme.
+{% endcomment %}
+
+<div class="zip-pricer" id="zip-pricer-{{ product.id }}">
+  <div class="zip-pricer__header">
+    <svg class="zip-pricer__icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+      <circle cx="12" cy="10" r="3"></circle>
+    </svg>
+    <span class="zip-pricer__title">Check Price for Your Location</span>
+  </div>
+
+  <div class="zip-pricer__input-row">
+    <input
+      type="text"
+      id="zip-input-{{ product.id }}"
+      class="zip-pricer__input"
+      placeholder="Enter ZIP code (e.g. 75028)"
+      maxlength="5"
+      pattern="\d{5}"
+      inputmode="numeric"
+      aria-label="Enter your ZIP code"
+    />
+    <button
+      id="zip-btn-{{ product.id }}"
+      class="zip-pricer__btn"
+      onclick="ZipPricer.check('{{ product.id }}', '{{ product.selected_or_first_available_variant.id }}')"
+    >
+      Check Price
+    </button>
+  </div>
+
+  <div id="zip-result-{{ product.id }}" class="zip-pricer__result" aria-live="polite"></div>
+</div>
+
+{% comment %} Styles — injected inline so no theme edits needed {% endcomment %}
+<style>
+.zip-pricer {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-family: inherit;
+}
+
+.zip-pricer__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.zip-pricer__icon {
+  color: #6366f1;
+  flex-shrink: 0;
+}
+
+.zip-pricer__input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.zip-pricer__input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s;
+  background: #fff;
+}
+
+.zip-pricer__input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+
+.zip-pricer__btn {
+  padding: 10px 18px;
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.zip-pricer__btn:hover { background: #4f46e5; }
+.zip-pricer__btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.zip-pricer__result {
+  margin-top: 12px;
+  min-height: 0;
+  transition: all 0.2s;
+}
+
+.zip-pricer__price-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  border-left: 4px solid #6366f1;
+}
+
+.zip-pricer__price-main {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.zip-pricer__price-sub {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.zip-pricer__error {
+  padding: 10px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+.zip-pricer__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.zip-pricer__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e2e8f0;
+  border-top-color: #6366f1;
+  border-radius: 50%;
+  animation: zip-spin 0.6s linear infinite;
+}
+
+@keyframes zip-spin {
+  to { transform: rotate(360deg); }
+}
+</style>
+
+{% comment %} JS — only loaded once even if snippet renders multiple times {% endcomment %}
+<script>
+if (!window.ZipPricer) {
+  window.ZipPricer = {
+    // ⚠️ Replace this URL with your deployed Render/Railway backend URL
+    API_URL: 'https://YOUR-BACKEND.onrender.com/api/price',
+
+    async check(productId, variantId) {
+      const input = document.getElementById('zip-input-' + productId);
+      const result = document.getElementById('zip-result-' + productId);
+      const btn = document.getElementById('zip-btn-' + productId);
+      const zip = input.value.trim();
+
+      // Basic client-side validation
+      if (!zip || !/^\d{5}$/.test(zip)) {
+        result.innerHTML = '<div class="zip-pricer__error">⚠️ Please enter a valid 5-digit ZIP code.</div>';
+        return;
+      }
+
+      // Loading state
+      btn.disabled = true;
+      result.innerHTML = `
+        <div class="zip-pricer__loading">
+          <div class="zip-pricer__spinner"></div>
+          Looking up price for ZIP ${zip}…
+        </div>`;
+
+      try {
+        const res = await fetch(ZipPricer.API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ zip, variantId }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Something went wrong.');
+        }
+
+        result.innerHTML = `
+          <div class="zip-pricer__price-card">
+            <div class="zip-pricer__price-main">${data.label}</div>
+            <div class="zip-pricer__price-sub">
+              📍 Region: ${data.region} &nbsp;|&nbsp;
+              🧾 Est. tax: $${data.taxAmount.toFixed(2)} &nbsp;|&nbsp;
+              💳 Total: ${data.totalLabel}
+            </div>
+            <div class="zip-pricer__price-sub">ZIP Code: ${data.zip}</div>
+          </div>`;
+
+      } catch (err) {
+        result.innerHTML = `<div class="zip-pricer__error">❌ ${err.message || 'Unable to fetch price. Please try again.'}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  };
+
+  // Allow pressing Enter in the input to trigger check
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList.contains('zip-pricer__input')) {
+      const productId = e.target.id.replace('zip-input-', '');
+      const variantId = e.target.closest('.zip-pricer')
+        ?.dataset?.variantId || '';
+      ZipPricer.check(productId, variantId);
+    }
+  });
+}
+</script>
